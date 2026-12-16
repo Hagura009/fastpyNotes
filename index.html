@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FastAPI Vibe Console — Users & Book</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-6">
+  <div class="max-w-5xl mx-auto space-y-6">
+    <!-- Header & Base URL -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">FastAPI Vibe Console</h1>
+        <p class="text-sm text-slate-400">
+          Endpoints: <code class="text-emerald-400">/users</code>, <code class="text-emerald-400">/me/delete</code> y <code class="text-indigo-400">/book/*</code>
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <input
+          id="baseUrl"
+          type="text"
+          value="http://127.0.0.1:8000"
+          class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm w-56 focus:outline-none focus:border-indigo-500"
+          placeholder="Base URL"
+        />
+        <button
+          onclick="checkHealth()"
+          class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg text-sm font-medium transition"
+        >
+          Ping /
+        </button>
+      </div>
+    </header>
+
+    <!-- Token Bar -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="min-w-0 flex-1">
+        <span class="text-xs uppercase tracking-wider text-slate-400 block mb-1">Bearer Token activo</span>
+        <code id="tokenPreview" class="text-xs text-amber-300 break-all block">Sin sesión iniciada</code>
+      </div>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        <button
+          onclick="clearToken()"
+          class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition"
+        >
+          Limpiar token
+        </button>
+        <button
+          onclick="deleteMe()"
+          class="bg-rose-600 hover:bg-rose-500 px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+        >
+          DELETE /me/delete
+        </button>
+      </div>
+    </section>
+
+    <!-- Users & Auth Grid -->
+    <div class="grid md:grid-cols-2 gap-6">
+      <!-- Create User -->
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <h2 class="text-lg font-semibold">Crear usuario <span class="text-xs font-normal text-indigo-400 ml-1">POST /users/create</span></h2>
+        <form id="createForm" class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Name</label>
+            <input name="name" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" placeholder="alice" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Password</label>
+            <input name="password" type="password" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" placeholder="••••••••" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Power (opcional)</label>
+            <input name="power" type="text" value="USER" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 py-2 rounded-lg text-sm font-semibold transition">
+            Crear usuario
+          </button>
+        </form>
+      </section>
+
+      <!-- Login -->
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+        <h2 class="text-lg font-semibold">Iniciar sesión <span class="text-xs font-normal text-emerald-400 ml-1">POST /users/login</span></h2>
+        <form id="loginForm" class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Username (name)</label>
+            <input name="username" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" placeholder="alice" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Password</label>
+            <input name="password" type="password" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" placeholder="••••••••" />
+          </div>
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 py-2 rounded-lg text-sm font-semibold transition">
+            Obtener token
+          </button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Book Section -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-lg font-semibold">Páginas de Book <span class="text-xs font-normal text-indigo-400 ml-1">/book</span></h2>
+          <p class="text-xs text-slate-400">Requiere token activo. Muestra solo las páginas del usuario autenticado.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button
+            onclick="loadPages()"
+            class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium transition"
+          >
+            Recargar GET /book/all/
+          </button>
+          <button
+            onclick="deleteAllPages()"
+            class="bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-800 px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+          >
+            Borrar todo DELETE /book/delete/all
+          </button>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-6">
+        <!-- Create Page Form -->
+        <form id="pageForm" class="space-y-3 bg-slate-950/60 border border-slate-800/80 rounded-lg p-4 h-fit">
+          <h3 class="text-sm font-semibold text-slate-200">Nueva página <span class="text-xs font-normal text-indigo-400">POST /book/post</span></h3>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Title</label>
+            <input name="title" type="text" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" placeholder="Capítulo 1" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Body</label>
+            <textarea name="body" rows="4" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" placeholder="Escribe el contenido de la página..."></textarea>
+          </div>
+          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 py-2 rounded-lg text-sm font-semibold transition">
+            Publicar página
+          </button>
+        </form>
+
+        <!-- Pages List -->
+        <div class="lg:col-span-2 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-slate-200">Tus páginas</h3>
+            <span id="pagesCount" class="text-xs text-slate-400">0 páginas</span>
+          </div>
+          <div id="pagesList" class="space-y-3">
+            <p class="text-sm text-slate-500 bg-slate-950 border border-slate-800/80 rounded-lg p-4">
+              Inicia sesión para cargar o crear páginas.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Response Console -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-300">Respuesta del servidor</h2>
+        <span id="statusBadge" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300">Listo</span>
+      </div>
+      <pre id="output" class="bg-slate-950 border border-slate-800 rounded-lg p-4 text-xs text-slate-200 overflow-x-auto min-h-[120px]">Esperando acción...</pre>
+    </section>
+  </div>
+
+  <script>
+    const TOKEN_KEY = "fastapi_vibe_token";
+
+    function getBaseUrl() {
+      return document.getElementById("baseUrl").value.replace(/\/+$/, "");
+    }
+
+    function getToken() {
+      return localStorage.getItem(TOKEN_KEY) || "";
+    }
+
+    function setToken(token) {
+      if (token) localStorage.setItem(TOKEN_KEY, token);
+      else localStorage.removeItem(TOKEN_KEY);
+      renderToken();
+    }
+
+    function clearToken() {
+      setToken("");
+      renderEmptyPages("Token eliminado. Inicia sesión para ver tus páginas.");
+      showOutput(200, { message: "Token eliminado localmente" });
+    }
+
+    function renderToken() {
+      const t = getToken();
+      document.getElementById("tokenPreview").textContent = t || "Sin sesión iniciada";
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderEmptyPages(message) {
+      document.getElementById("pagesCount").textContent = "0 páginas";
+      document.getElementById("pagesList").innerHTML = `
+        <p class="text-sm text-slate-500 bg-slate-950 border border-slate-800/80 rounded-lg p-4">
+          ${escapeHtml(message)}
+        </p>
+      `;
+    }
+
+    function renderPages(pages) {
+      const container = document.getElementById("pagesList");
+      const countEl = document.getElementById("pagesCount");
+      countEl.textContent = `${pages.length} ${pages.length === 1 ? "página" : "páginas"}`;
+
+      if (!pages.length) {
+        container.innerHTML = `
+          <p class="text-sm text-slate-500 bg-slate-950 border border-slate-800/80 rounded-lg p-4">
+            Aún no tienes páginas creadas.
+          </p>
+        `;
+        return;
+      }
+
+      container.innerHTML = pages.map((p) => {
+        const formattedDate = p.date ? new Date(p.date).toLocaleString() : "";
+        return `
+          <article class="bg-slate-950 border border-slate-800 rounded-lg p-4 space-y-2">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-mono px-1.5 py-0.5 rounded bg-slate-800 text-indigo-300">#${escapeHtml(p.page_id)}</span>
+                  <h4 class="font-semibold text-slate-100">${escapeHtml(p.title)}</h4>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(formattedDate)}</p>
+              </div>
+              <button
+                onclick="deletePage(${Number(p.page_id)})"
+                class="bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-800 px-2.5 py-1 rounded text-xs font-medium shrink-0 transition"
+              >
+                Borrar
+              </button>
+            </div>
+            <p class="text-sm text-slate-300 whitespace-pre-wrap">${escapeHtml(p.body)}</p>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function showOutput(status, data) {
+      const badge = document.getElementById("statusBadge");
+      const out = document.getElementById("output");
+      badge.textContent = `HTTP ${status}`;
+      badge.className = "text-xs px-2 py-0.5 rounded font-semibold " + (
+        status >= 200 && status < 300
+          ? "bg-emerald-950 text-emerald-300 border border-emerald-700"
+          : "bg-rose-950 text-rose-300 border border-rose-700"
+      );
+      out.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    }
+
+    async function parseResponse(res) {
+      const text = await res.text();
+      if (!text) return { info: "Respuesta sin cuerpo (empty body)" };
+      try { return JSON.parse(text); } catch { return text; }
+    }
+
+    function authHeaders(extra = {}) {
+      const token = getToken();
+      return token
+        ? { ...extra, "Authorization": `Bearer ${token}` }
+        : { ...extra };
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${getBaseUrl()}/`);
+        showOutput(res.status, await parseResponse(res));
+      } catch (err) {
+        showOutput("ERR", { error: err.message, tip: "¿Corriendo FastAPI y con CORS habilitado?" });
+      }
+    }
+
+    document.getElementById("createForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = {
+        name: fd.get("name").trim(),
+        password: fd.get("password"),
+        power: (fd.get("power") || "USER").trim() || "USER"
+      };
+      try {
+        const res = await fetch(`${getBaseUrl()}/users/create`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        showOutput(res.status, await parseResponse(res));
+      } catch (err) {
+        showOutput("ERR", { error: err.message });
+      }
+    });
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = new URLSearchParams();
+      body.append("username", fd.get("username").trim());
+      body.append("password", fd.get("password"));
+
+      try {
+        const res = await fetch(`${getBaseUrl()}/users/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body
+        });
+        const data = await parseResponse(res);
+        if (res.ok && data.access_token) {
+          setToken(data.access_token);
+          await loadPages();
+        }
+        showOutput(res.status, data);
+      } catch (err) {
+        showOutput("ERR", { error: err.message });
+      }
+    });
+
+    async function deleteMe() {
+      const token = getToken();
+      if (!token) {
+        return showOutput(401, { error: "Primero haz login para tener un Bearer token" });
+      }
+      try {
+        const res = await fetch(`${getBaseUrl()}/me/delete`, {
+          method: "DELETE",
+          headers: authHeaders()
+        });
+        if (res.status === 204) {
+          setToken("");
+          renderEmptyPages("Cuenta eliminada. Inicia sesión con otro usuario.");
+        }
+        showOutput(res.status, await parseResponse(res));
+      } catch (err) {
+        showOutput("ERR", { error: err.message });
+      }
+    }
+
+    async function loadPages() {
+      const token = getToken();
+      if (!token) {
+        return showOutput(401, { error: "Primero haz login para consultar /book/all/" });
+      }
+      try {
+        const res = await fetch(`${getBaseUrl()}/book/all/`, {
+          method: "GET",
+          headers: authHeaders()
+        });
+        const data = await parseResponse(res);
+        if (res.ok && Array.isArray(data)) {
+          renderPages(data);
+        }
+        showOutput(res.status, data);
+      } catch (err) {
+        showOutput("ERR", { error: err.message });
+      }
+    }
+
+    document.getElementById("pageForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const token = getToken();
+      if (!token) {
+        return showOutput(401, { error: "Primero haz login para publicar en /book/post" });
+      }
+      const fd = new FormData(e.target);
+      const payload = {
+        title: fd.get("title").trim(),
+        body: fd.get("body")
+      };
+      try {
+        const res = await fetch(`${getBaseUrl()}/book/post`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify(payload)
+        });
+        const data = await parseResponse(res);
+        if (res.ok) {
+          e.target.reset();
+          await loadPages();
+        }
+        showOutput(res.status, data);
+      } catch (err) {
+        showOutput("ERR", { error: err.message });
+      }
+    });
+
+    async function deletePage(pageId) {
+      const token = getToken();
+      if (!token) {
+        return showOutput(401, { error: "Primero haz login para borrar una página" });
+      }
+      try {
+        const res = await fetch(`${getBaseUrl()}/book/delete`, {
+          method: "DELETE",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ page_id: pageId })
+        });
+        const data = await parseResponse(res);
+        if (res.ok) {
+          await loadPages();
+        }
+        showOutput(res.status, data);
+      } catch (err) {
+        showOutput("ERR", { error: err.message });
+      }
+    }
+
+    async function deleteAllPages() {
+      const token = getToken();
+      if (!token) {
+        return showOutput(401, { error: "Primero haz login para borrar todas las páginas" });
+      }
+      try {
+        const res = await fetch(`${getBaseUrl()}/book/delete/all`, {
+          method: "DELETE",
+          headers: authHeaders()
+        });
+        const data = await parseResponse(res);
+        if (res.ok) {
+          renderPages([]);
+        }
+        showOutput(res.status, data);
+      } catch (err) {
+        showOutput("ERR", { error: err.message });
+      }
+    }
+
+    renderToken();
+    if (getToken()) {
+      loadPages();
+    }
+  </script>
+</body>
+</html>
